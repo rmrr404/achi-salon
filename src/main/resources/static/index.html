@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Achi Salon</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="/index.html" class="brand">Achi Salon</a>
+      <div class="nav-links" id="nav-links"></div>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div class="container">
+      <h1>Look good, feel good.</h1>
+      <p>Book your next hair, nail, or skin appointment with Achi Salon in just a few clicks.</p>
+      <a href="/booking.html" class="btn btn-primary">Book an Appointment</a>
+    </div>
+  </section>
+
+  <section class="container">
+    <h2>Our Services</h2>
+    <p class="section-subtitle">Demo services and prices for this portfolio version.</p>
+    <div id="services-grid" class="grid">
+      <div class="empty-state">Loading services...</div>
+    </div>
+  </section>
+
+  <footer>&copy; 2026 Achi Salon. All rights reserved.</footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    async function loadServices() {
+      const grid = document.getElementById("services-grid");
+      try {
+        const services = await apiFetch("/services");
+        if (!services.length) {
+          grid.innerHTML = '<div class="empty-state">No services available yet.</div>';
+          return;
+        }
+        grid.innerHTML = services
+          .map(
+            (s) => `
+          <div class="card">
+            ${s.category ? `<span class="category-tag">${s.category}</span>` : ""}
+            <h3>${s.name}</h3>
+            <p class="description">${s.description || ""}</p>
+            <div class="price">${formatCurrency(s.price)}</div>
+            <a href="/booking.html?serviceId=${s.id}" class="btn btn-primary btn-small">Book Now</a>
+          </div>
+        `
+          )
+          .join("");
+      } catch (err) {
+        grid.innerHTML = `<div class="empty-state">Could not load services: ${err.message}</div>`;
+      }
+    }
+
+    loadServices();
+  </script>
+</body>
+</html>

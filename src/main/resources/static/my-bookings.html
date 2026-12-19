@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Bookings - Achi Salon</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="/index.html" class="brand">Achi Salon</a>
+      <div class="nav-links" id="nav-links"></div>
+    </div>
+  </nav>
+
+  <section class="container">
+    <div class="toolbar">
+      <h2 style="margin:0">My Bookings</h2>
+      <a href="/booking.html" class="btn btn-primary btn-small">+ New Booking</a>
+    </div>
+    <div id="alert-box"></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Service</th>
+            <th>Date &amp; Time</th>
+            <th>Price</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="bookings-body">
+          <tr><td colspan="5" class="empty-state">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <script src="/js/api.js"></script>
+  <script>
+    requireLogin();
+
+    async function loadBookings() {
+      const body = document.getElementById("bookings-body");
+      try {
+        const bookings = await apiFetch("/bookings/my");
+        if (!bookings.length) {
+          body.innerHTML = '<tr><td colspan="5" class="empty-state">No bookings yet.</td></tr>';
+          return;
+        }
+        body.innerHTML = bookings
+          .map(
+            (b) => `
+          <tr>
+            <td>${b.serviceName}</td>
+            <td>${formatDateTime(b.bookingDate)}</td>
+            <td>${formatCurrency(b.servicePrice)}</td>
+            <td><span class="badge badge-${b.status}">${b.status}</span></td>
+            <td>
+              ${
+                b.status === "PENDING" || b.status === "CONFIRMED"
+                  ? `<button class="btn btn-danger btn-small" data-id="${b.id}">Cancel</button>`
+                  : ""
+              }
+            </td>
+          </tr>
+        `
+          )
+          .join("");
+
+        body.querySelectorAll("button[data-id]").forEach((btn) => {
+          btn.addEventListener("click", () => cancelBooking(btn.dataset.id));
+        });
+      } catch (err) {
+        body.innerHTML = `<tr><td colspan="5" class="empty-state">Could not load bookings: ${err.message}</td></tr>`;
+      }
+    }
+
+    async function cancelBooking(id) {
+      if (!confirm("Cancel this booking?")) return;
+      const alertBox = document.getElementById("alert-box");
+      try {
+        await apiFetch(`/bookings/${id}`, { method: "DELETE" });
+        alertBox.innerHTML = `<div class="alert alert-success">Booking cancelled.</div>`;
+        loadBookings();
+      } catch (err) {
+        alertBox.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      }
+    }
+
+    loadBookings();
+  </script>
+</body>
+</html>

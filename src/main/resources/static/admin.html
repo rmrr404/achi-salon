@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard - Achi Salon</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="/index.html" class="brand">Achi Salon</a>
+      <div class="nav-links" id="nav-links"></div>
+    </div>
+  </nav>
+
+  <section class="container">
+    <h2>Admin Dashboard</h2>
+    <div id="alert-box"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="bookings">Bookings</button>
+      <button class="tab-btn" data-tab="services">Services</button>
+    </div>
+
+    <!-- Bookings tab -->
+    <div class="tab-panel active" id="tab-bookings">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Service</th>
+              <th>Date &amp; Time</th>
+              <th>Price</th>
+              <th>Status</th>
+              <th>Payment</th>
+            </tr>
+          </thead>
+          <tbody id="bookings-body">
+            <tr><td colspan="6" class="empty-state">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Services tab -->
+    <div class="tab-panel" id="tab-services">
+      <div class="toolbar">
+        <span></span>
+        <button class="btn btn-primary btn-small" id="add-service-btn">+ Add Service</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Category</th>
+              <th>Price</th>
+              <th>Active</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="services-body">
+            <tr><td colspan="5" class="empty-state">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Payment modal -->
+  <div class="modal-backdrop" id="payment-modal">
+    <div class="modal">
+      <h3>Record Payment</h3>
+      <form id="payment-form">
+        <input type="hidden" id="payment-booking-id" />
+        <div class="field">
+          <label for="payment-amount">Amount</label>
+          <input type="number" id="payment-amount" step="0.01" min="0.01" required />
+        </div>
+        <div class="field">
+          <label for="payment-method">Method</label>
+          <select id="payment-method" required>
+            <option value="GCASH">GCash</option>
+            <option value="BANK">Bank Transfer</option>
+            <option value="CASH">Cash</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="payment-reference">Reference No. (optional)</label>
+          <input type="text" id="payment-reference" />
+        </div>
+        <div class="toolbar">
+          <button type="button" class="btn btn-outline btn-small" id="payment-cancel-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-small">Save Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Service modal -->
+  <div class="modal-backdrop" id="service-modal">
+    <div class="modal">
+      <h3 id="service-modal-title">Add Service</h3>
+      <form id="service-form">
+        <input type="hidden" id="service-id" />
+        <div class="field">
+          <label for="service-name">Name</label>
+          <input type="text" id="service-name" required />
+        </div>
+        <div class="field">
+          <label for="service-description">Description</label>
+          <textarea id="service-description" rows="2"></textarea>
+        </div>
+        <div class="field">
+          <label for="service-price">Price</label>
+          <input type="number" id="service-price" step="0.01" min="0" required />
+        </div>
+        <div class="field">
+          <label for="service-category">Category</label>
+          <input type="text" id="service-category" />
+        </div>
+        <div class="field">
+          <label><input type="checkbox" id="service-active" checked style="width:auto" /> Active</label>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="btn btn-outline btn-small" id="service-cancel-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-small">Save Service</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    requireAdmin();
+
+    const BOOKING_STATUSES = ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"];
+
+    function showAlert(message, type = "success") {
+      document.getElementById("alert-box").innerHTML =
+        `<div class="alert alert-${type}">${message}</div>`;
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+      });
+    });
+
+    // ----- Bookings -----
+    async function loadBookings() {
+      const body = document.getElementById("bookings-body");
+      try {
+        const bookings = await apiFetch("/admin/bookings");
+        if (!bookings.length) {
+          body.innerHTML = '<tr><td colspan="6" class="empty-state">No bookings yet.</td></tr>';
+          return;
+        }
+        body.innerHTML = bookings
+          .map(
+            (b) => `
+          <tr>
+            <td>${b.customerName}</td>
+            <td>${b.serviceName}</td>
+            <td>${formatDateTime(b.bookingDate)}</td>
+            <td>${formatCurrency(b.servicePrice)}</td>
+            <td>
+              <select data-booking-id="${b.id}" class="status-select">
+                ${BOOKING_STATUSES.map(
+                  (s) => `<option value="${s}" ${s === b.status ? "selected" : ""}>${s}</option>`
+                ).join("")}
+              </select>
+            </td>
+            <td><button class="btn btn-outline btn-small" data-pay-id="${b.id}">Record Payment</button></td>
+          </tr>
+        `
+          )
+          .join("");
+
+        body.querySelectorAll(".status-select").forEach((select) => {
+          select.addEventListener("change", () => updateBookingStatus(select.dataset.bookingId, select.value));
+        });
+        body.querySelectorAll("button[data-pay-id]").forEach((btn) => {
+          btn.addEventListener("click", () => openPaymentModal(btn.dataset.payId));
+        });
+      } catch (err) {
+        body.innerHTML = `<tr><td colspan="6" class="empty-state">Could not load bookings: ${err.message}</td></tr>`;
+      }
+    }
+
+    async function updateBookingStatus(id, status) {
+      try {
+        await apiFetch(`/admin/bookings/${id}/status`, {
+          method: "PUT",
+          body: JSON.stringify({ status }),
+        });
+        showAlert("Booking status updated.");
+      } catch (err) {
+        showAlert(err.message, "error");
+        loadBookings();
+      }
+    }
+
+    // ----- Payment modal -----
+    const paymentModal = document.getElementById("payment-modal");
+
+    function openPaymentModal(bookingId) {
+      document.getElementById("payment-booking-id").value = bookingId;
+      document.getElementById("payment-amount").value = "";
+      document.getElementById("payment-reference").value = "";
+      paymentModal.classList.add("active");
+    }
+
+    document.getElementById("payment-cancel-btn").addEventListener("click", () => {
+      paymentModal.classList.remove("active");
+    });
+
+    document.getElementById("payment-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const bookingId = document.getElementById("payment-booking-id").value;
+      const amount = document.getElementById("payment-amount").value;
+      const method = document.getElementById("payment-method").value;
+      const referenceNo = document.getElementById("payment-reference").value;
+
+      try {
+        await apiFetch("/admin/payments", {
+          method: "POST",
+          body: JSON.stringify({ bookingId: Number(bookingId), amount: Number(amount), method, referenceNo }),
+        });
+        paymentModal.classList.remove("active");
+        showAlert("Payment recorded.");
+      } catch (err) {
+        showAlert(err.message, "error");
+      }
+    });
+
+    // ----- Services -----
+    async function loadServices() {
+      const body = document.getElementById("services-body");
+      try {
+        const services = await apiFetch("/admin/services");
+        if (!services.length) {
+          body.innerHTML = '<tr><td colspan="5" class="empty-state">No services yet.</td></tr>';
+          return;
+        }
+        body.innerHTML = services
+          .map(
+            (s) => `
+          <tr>
+            <td>${s.name}</td>
+            <td>${s.category || "-"}</td>
+            <td>${formatCurrency(s.price)}</td>
+            <td>${s.isActive ? "Yes" : "No"}</td>
+            <td>
+              <button class="btn btn-outline btn-small" data-edit-id="${s.id}">Edit</button>
+              <button class="btn btn-danger btn-small" data-delete-id="${s.id}">Delete</button>
+            </td>
+          </tr>
+        `
+          )
+          .join("");
+
+        body.querySelectorAll("button[data-edit-id]").forEach((btn) => {
+          const service = services.find((s) => s.id == btn.dataset.editId);
+          btn.addEventListener("click", () => openServiceModal(service));
+        });
+        body.querySelectorAll("button[data-delete-id]").forEach((btn) => {
+          btn.addEventListener("click", () => deleteService(btn.dataset.deleteId));
+        });
+      } catch (err) {
+        body.innerHTML = `<tr><td colspan="5" class="empty-state">Could not load services: ${err.message}</td></tr>`;
+      }
+    }
+
+    async function deleteService(id) {
+      if (!confirm("Delete this service? This cannot be undone.")) return;
+      try {
+        await apiFetch(`/admin/services/${id}`, { method: "DELETE" });
+        showAlert("Service deleted.");
+        loadServices();
+      } catch (err) {
+        showAlert(err.message, "error");
+      }
+    }
+
+    // ----- Service modal -----
+    const serviceModal = document.getElementById("service-modal");
+
+    function openServiceModal(service) {
+      document.getElementById("service-modal-title").textContent = service ? "Edit Service" : "Add Service";
+      document.getElementById("service-id").value = service ? service.id : "";
+      document.getElementById("service-name").value = service ? service.name : "";
+      document.getElementById("service-description").value = service ? service.description || "" : "";
+      document.getElementById("service-price").value = service ? service.price : "";
+      document.getElementById("service-category").value = service ? service.category || "" : "";
+      document.getElementById("service-active").checked = service ? !!service.isActive : true;
+      serviceModal.classList.add("active");
+    }
+
+    document.getElementById("add-service-btn").addEventListener("click", () => openServiceModal(null));
+    document.getElementById("service-cancel-btn").addEventListener("click", () => {
+      serviceModal.classList.remove("active");
+    });
+
+    document.getElementById("service-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("service-id").value;
+      const payload = {
+        name: document.getElementById("service-name").value,
+        description: document.getElementById("service-description").value,
+        price: Number(document.getElementById("service-price").value),
+        category: document.getElementById("service-category").value,
+        isActive: document.getElementById("service-active").checked,
+      };
+
+      try {
+        if (id) {
+          await apiFetch(`/admin/services/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+        } else {
+          await apiFetch("/admin/services", { method: "POST", body: JSON.stringify(payload) });
+        }
+        serviceModal.classList.remove("active");
+        showAlert("Service saved.");
+        loadServices();
+      } catch (err) {
+        showAlert(err.message, "error");
+      }
+    });
+
+    loadBookings();
+    loadServices();
+  </script>
+</body>
+</html>

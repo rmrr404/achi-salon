@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Book an Appointment - Achi Salon</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="/index.html" class="brand">Achi Salon</a>
+      <div class="nav-links" id="nav-links"></div>
+    </div>
+  </nav>
+
+  <div class="form-card">
+    <h2>Book an Appointment</h2>
+    <div id="alert-box"></div>
+    <form id="booking-form">
+      <div class="field">
+        <label for="service">Service</label>
+        <select id="service" required></select>
+      </div>
+      <div class="field">
+        <label for="date">Date &amp; Time</label>
+        <input type="datetime-local" id="date" required />
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%">Confirm Booking</button>
+    </form>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    requireLogin();
+
+    const params = new URLSearchParams(window.location.search);
+    const preselectedServiceId = params.get("serviceId");
+
+    async function loadServices() {
+      const select = document.getElementById("service");
+      try {
+        const services = await apiFetch("/services");
+        select.innerHTML = services
+          .map((s) => `<option value="${s.id}">${s.name} - ${formatCurrency(s.price)}</option>`)
+          .join("");
+        if (preselectedServiceId) {
+          select.value = preselectedServiceId;
+        }
+      } catch (err) {
+        select.innerHTML = "";
+        document.getElementById("alert-box").innerHTML =
+          `<div class="alert alert-error">Could not load services: ${err.message}</div>`;
+      }
+    }
+
+    document.getElementById("booking-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const alertBox = document.getElementById("alert-box");
+      alertBox.innerHTML = "";
+
+      const serviceId = document.getElementById("service").value;
+      const date = document.getElementById("date").value;
+
+      try {
+        await apiFetch("/bookings", {
+          method: "POST",
+          body: JSON.stringify({ serviceId: Number(serviceId), bookingDate: date }),
+        });
+        alertBox.innerHTML = `<div class="alert alert-success">Booking confirmed! Redirecting to your bookings...</div>`;
+        setTimeout(() => (window.location.href = "/my-bookings.html"), 1200);
+      } catch (err) {
+        alertBox.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      }
+    });
+
+    loadServices();
+  </script>
+</body>
+</html>
